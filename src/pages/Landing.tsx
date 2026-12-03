@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import { ensureAuth } from "../lib/useEnsureAuth";
 import dragons from "../assets/dragons.png";
 
 export function Landing() {
   const nav = useNavigate();
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get("code")?.trim().toUpperCase() || "");
   const [name, setName] = useState("");
 
   const [busy, setBusy] = useState(false);
@@ -15,6 +16,7 @@ export function Landing() {
     setMsg("");
     setBusy(true);
     try {
+      await ensureAuth();
       const res = await api.joinSession({
         code: code.trim().toUpperCase(),
         name: name.trim(),

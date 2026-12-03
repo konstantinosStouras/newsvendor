@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../lib/api";
+import { ensureAuth } from "../lib/useEnsureAuth";
 
 export function PlayerJoin() {
   const { code } = useParams<{ code: string }>();
@@ -14,6 +15,7 @@ export function PlayerJoin() {
     setMsg("");
     setBusy(true);
     try {
+      await ensureAuth();
       const res = await api.joinSession({ code: code.toUpperCase(), name: name.trim(), allowTakeover });
       nav(`/play/${res.data.sessionId}`, { state: { resumed: res.data.resumed } });
     } catch (e: any) {

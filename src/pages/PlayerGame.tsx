@@ -11,14 +11,18 @@ import { RevealTheatre } from "../components/RevealTheatre";
 import { Leaderboard } from "../components/Leaderboard";
 import { EndgameCharts } from "../components/EndgameCharts";
 import { useAuthState } from "../lib/useAuthState";
+import { ensureAuth } from "../lib/useEnsureAuth";
 import { Toast } from "../components/Toast";
 
 export function PlayerGame() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const location = useLocation();
-  const { user } = useAuthState();
+  const { user, loading: authLoading } = useAuthState();
   const [session, setSession] = useState<SessionPublic | null>(null);
   const [player, setPlayer] = useState<PlayerDoc | null>(null);
+  const [sessionLoaded, setSessionLoaded] = useState(false);
+  const [playerLoaded, setPlayerLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [orderQty, setOrderQty] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -34,26 +38,43 @@ export function PlayerGame() {
   const submittedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!sessionId) return;
+    let active = true;
+    ensureAuth().catch(() => {
+      if (active) setLoadError("Sign-in could not be completed. Check your connection and allow browser storage, then retry.");
+    });
+    return () => { active = false; };
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!sessionId || authLoading || !user?.uid) return;
+    setSession(null);
+    setSessionLoaded(false);
+    setLoadError("");
     const unsubS = onSnapshot(doc(db, "sessions", sessionId), (snap) => {
       setSession(snap.exists() ? (snap.data() as any) : null);
+      setSessionLoaded(true);
+    }, () => {
+      setLoadError("This session is unavailable for this browser. Rejoin using your session code and baker name, or ask your instructor for a new code.");
     });
     return () => {
       unsubS();
     };
-  }, [sessionId]);
+  }, [sessionId, authLoading, user?.uid]);
 
   useEffect(() => {
-    if (!sessionId || !user?.uid) return;
+    if (!sessionId || authLoading || !user?.uid) return;
+    setPlayer(null);
+    setPlayerLoaded(false);
     const unsub = onSnapshot(doc(db, "sessions", sessionId, "players", user.uid), (snap) => {
+      setPlayerLoaded(true);
       if (!snap.exists()) {
         setPlayer(null);
         return;
       }
       setPlayer({ uid: user.uid, ...(snap.data() as any) });
-    });
+    }, () => setLoadError("Your player profile could not be loaded. Rejoin using your session code and baker name."));
     return () => unsub();
-  }, [sessionId, user?.uid]);
+  }, [sessionId, authLoading, user?.uid]);
 
   useEffect(() => {
     if (!player?.lastNudgedAt) return;
@@ -164,6 +185,16 @@ export function PlayerGame() {
     }
   }
 
+  if (loadError || (sessionLoaded && !session) || (playerLoaded && !player)) {
+    return (
+      <div className="card">
+        <h2>Unable to open session</h2>
+        <p>{loadError || (!session ? "This session no longer exists. Ask your instructor for the current session code." : "This browser has not joined the session. Rejoin using your session code and baker name.")}</p>
+        <a className="btn" href="/">Join a session</a>
+        <button className="btn ghost" style={{ marginLeft: 12 }} onClick={() => window.location.reload()}>Retry</button>
+      </div>
+    );
+  }
   if (!session) {
     return (
       <div className="card">

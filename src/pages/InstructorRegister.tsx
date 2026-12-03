@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { auth } from "../lib/firebase";
 import { signInWithEmailAndPassword } from "firebase/auth";
+import { ensureAuth } from "../lib/useEnsureAuth";
 
 export function InstructorRegister() {
   const nav = useNavigate();
@@ -34,6 +35,7 @@ export function InstructorRegister() {
 
     setBusy(true);
     try {
+      await ensureAuth();
       const res = await api.registerInstructor({
         email: email.trim(),
         password,

@@ -4,6 +4,7 @@ import { auth } from "../lib/firebase";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { api } from "../lib/api";
 import { useAuthState } from "../lib/useAuthState";
+import { ensureAuth } from "../lib/useEnsureAuth";
 
 export function InstructorLogin() {
   const nav = useNavigate();
@@ -29,6 +30,7 @@ export function InstructorLogin() {
 
     try {
       // Sign in with Firebase
+      await ensureAuth();
       await signInWithEmailAndPassword(auth, email.trim(), password);
       await auth.currentUser?.getIdToken(true);
 
@@ -39,7 +41,7 @@ export function InstructorLogin() {
 
       if (role === "admin" || canAccess) {
         setMsg({ type: "success", text: "Login successful! Redirecting..." });
-        setTimeout(() => nav("/host"), 1000);
+        nav("/host");
       } else if (role === "instructor") {
         if (status === "pending") {
           setMsg({
